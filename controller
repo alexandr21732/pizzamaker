@@ -1,0 +1,225 @@
+from model import PizzeriaModel
+from view import ConsoleView
+
+
+class PizzeriaController:
+
+    def __init__(self, model: PizzeriaModel, view: ConsoleView):
+        self.model = model
+        self.view = view
+
+    def run(self):
+        self.view.show_message("Добро пожаловать в Пиццерию!")
+        while True:
+            self.model.ingredients = self.model.load_ingredients()
+            self.model.stats = self.model.load_stats()
+
+            user_input = self.view.get_input(
+                "\nСколько вас человек? (exit — выход): "
+            )
+
+            if user_input.lower() == "exit":
+                self.view.show_message(
+                    "Работа программы завершена. До свидания!"
+                )
+                break
+
+            if user_input.lower() == "admin":
+                self.handle_admin_access()
+                continue
+
+            try:
+                guests_count = int(user_input)
+                if guests_count <= 0:
+                    self.view.show_message(
+                        "Количество гостей должно быть больше 0."
+                    )
+                    continue
+                if guests_count > 100:
+                    self.view.show_message(
+                        "Мы не можем обслуживать более 100 гостей."
+                    )
+                    continue
+            except ValueError:
+                self.view.show_message("Пожалуйста, введите число или команду.")
+                continue
+
+            self.process_order(guests_count)
+
+    def handle_admin_access(self):
+        if not self.model.has_admin_password():
+            self.view.show_message(
+                "\n[Настройка безопасности] Файл паролей не найден или поврежден."
+            )
+            while True:
+                new_pwd = self.view.get_input(
+                    "Придумайте новый пароль администратора (минимум 4 символа): "
+                )
+                if self.model.set_admin_password(new_pwd):
+                    self.view.show_message(
+                        f"Пароль зашифрован и сохранен в файл {self.model.auth_file}.\n"
+                    )
+                    break
+                self.view.show_message(
+                    "Пароль слишком короткий. Попробуйте снова."
+                )
+
+        entered_pwd = self.view.get_input("Введите пароль администратора: ")
+        if self.model.verify_admin_password(entered_pwd):
+            self.run_admin_panel()
+        else:
+            self.view.show_message("Ошибка доступа: Неверный пароль!")
+
+    def run_admin_panel(self):
+        while True:
+            self.model.stats = self.model.load_stats()
+            self.model.ingredients = self.model.load_ingredients()
+            self.view.show_admin_menu()
+
+            choice = self.view.get_int_input("Выберите действие: ")
+
+            if choice == 0:
+                self.view.show_message("Выход из панели администратора...")
+                break
+            elif choice == 1:
+                self.view.show_sales_stats(self.model.stats["sales_count"])
+            elif choice == 2:
+                self.view.show_orders_history(self.model.stats)
+            elif choice == 3:
+                self.view.show_ingredients(
+                    self.model.ingredients, numbered=False
+                )
+            elif choice == 4:
+                self.handle_restock()
+            else:
+                self.view.show_message("Неверный пункт меню.")
+
+    def handle_restock(self):
+        ing_list = list(self.model.ingredients.keys())
+        self.view.show_message("Выберите ингредиент для пополнения:")
+        self.view.show_ingredients(self.model.ingredients, numbered=True)
+        self.view.show_message("0. Отмена")
+
+        ing_choice = self.view.get_int_input("Номер ингредиента: ")
+        if ing_choice == 0:
+            return
+
+        if 1 <= ing_choice <= len(ing_list):
+            selected_ing = ing_list[ing_choice - 1]
+            add_qty = self.view.get_int_input(
+                f"Сколько штук «{selected_ing}» добавить? "
+            )
+            if self.model.restock_ingredient(selected_ing, add_qty):
+                new_qty = self.model.ingredients[selected_ing]["количество"]
+                self.view.show_message(
+                    f"Склад обновлен! Теперь «{selected_ing}»: {new_qty} шт."
+                )
+            else:
+                self.view.show_message("Количество должно быть больше нуля.")
+        else:
+            self.view.show_message("Неверный номер ингредиента.")
+
+    def process_order(self, guests_count):
+        order_list = []
+        total_price = 0
+
+        for i in range(1, guests_count + 1):
+            while True:
+                age = self.view.get_int_input(
+                    f"\nГость {i}. Сколько вам лет? "
+                )
+                try:
+                    category = self.model.get_age_category(age)
+                    break
+                except ValueError as e:
+                    self.view.show_error(f"{e} Попробуйте снова.")
+
+            current_menu = self.model.menu[category]
+            menu_items = list(current_menu.keys())
+            self.view.show_menu(category, current_menu)
+
+            while True:
+                choice = self.view.get_int_input(
+                    "Выберите номер блюда для Гостя (0 — пропустить): "
+                )
+                if choice == 0:
+                    self.view.show_message("Гость решил ничего не заказывать.")
+                    break
+                elif 1 <= choice <= len(menu_items):
+                    selected_dish = menu_items[choice - 1]
+                    success, msg = self.model.reserve_ingredients(selected_dish)
+                    if success:
+                        dish_price = current_menu[selected_dish]
+                        order_list.append(selected_dish)
+                        total_price += dish_price
+                        self.view.show_message(
+                            f"Добавлено: {selected_dish} ({dish_price} руб.)"
+                        )
+                        break
+                    else:
+                        self.view.show_error(msg)
+                        self.view.show_message(
+                            "Пожалуйста, выберите другое блюдо."
+                        )
+                else:
+                    self.view.show_message(
+                        "Неверный номер блюда. Попробуйте снова."
+                    )
+
+        if total_price == 0:
+            self.view.show_message("Вы ничего не заказали. Ждем вас снова!")
+            return
+
+        self.handle_payment(order_list, total_price)
+
+    def handle_payment(self, order_list, total_price):
+        self.view.show_message(
+            f"\nВаш заказ сформирован: {', '.join(order_list)}"
+        )
+        self.view.show_message(f"Итого к оплате: {total_price} руб.")
+        self.view.show_message(
+            "\nКак будет проходить оплата?\n1. Картой\n2. Наличными"
+        )
+
+        while True:
+            payment_method = self.view.get_int_input(
+                "Выберите способ оплаты (1 или 2): "
+            )
+            if payment_method in (1, 2):
+                break
+            self.view.show_message("Пожалуйста, выберите 1 или 2.")
+
+        if payment_method == 1:
+            self.view.show_message(
+                "Оплата картой прошла успешно! Спасибо за заказ!"
+            )
+        else:
+            while True:
+                cash = self.view.get_int_input(
+                    f"Введите сумму наличных (не менее {total_price} руб.): "
+                )
+                if cash >= total_price:
+                    change = cash - total_price
+                    self.view.show_message(f"Принято: {cash} руб.")
+                    if change > 0:
+                        self.view.show_message(f"Ваша сдача: {change} руб.")
+                    else:
+                        self.view.show_message("Без сдачи, спасибо!")
+                    break
+                self.view.show_message(
+                    f"Суммы недостаточно. Нужно еще хотя бы {total_price - cash} руб."
+                )
+
+        order_record = self.model.commit_order(order_list, total_price)
+        self.view.show_receipt(order_record)
+        self.cook_order(order_record)
+        self.view.show_message("Приятного аппетита!")
+
+    def cook_order(self, order_record):
+        self.view.show_cooking_start(order_record["order_id"])
+        for dish in order_record["items"]:
+            steps, delay = self.model.get_cooking_plan(dish)
+            for step in steps:
+                self.view.show_cooking_step(step, delay)
+            self.view.show_dish_ready(dish)
+        self.view.show_order_ready(order_record["order_id"])
