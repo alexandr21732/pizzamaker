@@ -1,0 +1,232 @@
+from datetime import datetime
+from functools import wraps
+import hashlib
+import hmac
+import json
+import os
+
+
+def validate_age(min_age=1, max_age=119):
+
+    def decorator(func):
+
+        @wraps(func)
+        def wrapper(self, age, *args, **kwargs):
+            if (
+                not isinstance(age, int)
+                or isinstance(age, bool)
+                or not (min_age <= age <= max_age)
+            ):
+                raise ValueError(
+                    f"Возраст должен быть от {min_age} до {max_age} лет."
+                )
+            return func(self, age, *args, **kwargs)
+
+        return wrapper
+
+    return decorator
+
+
+class PizzeriaModel:
+    auth_file = "admin_auth.json"
+    ingredients_file = "ingredients.json"
+    stats_file = "sales_stats.json"
+
+    recipes = {
+        "Пицца детская пепперони": {
+            "Пепперони": 1,
+            "Моцарелла": 1,
+            "Томаты": 1,
+        },
+        "Пицца пепперони": {"Пепперони": 2, "Моцарелла": 2, "Томаты": 1},
+        "Пицца Сырная": {"Моцарелла": 3},
+        "Пицца Маргарита": {"Моцарелла": 2, "Томаты": 2},
+        "Пицца Ветчина и грибы": {"Моцарелла": 1, "Ветчина": 1, "Грибы": 1},
+        "Пицца Мясная": {"Пепперони": 2, "Моцарелла": 1, "Ветчина": 1},
+        "Картофель фри": {"Картофель": 1},
+        "Молочный коктейль": {"Молоко": 1},
+        "Пицца Двойной цыпленок": {"Моцарелла": 2, "Курица": 2},
+        "Наггетсы": {"Курица": 1},
+    }
+
+    menu = {
+        "детское меню": {
+            "Пицца детская пепперони": 400,
+            "Картофель фри": 150,
+            "Молочный коктейль": 200,
+            "Пицца Двойной цыпленок": 560,
+            "Наггетсы": 200,
+        },
+        "взрослое меню": {
+            "Пицца пепперони": 500,
+            "Пицца Сырная": 700,
+            "Пицца Мясная": 350,
+            "Пицца Ветчина и грибы": 570,
+            "Пицца Маргарита": 450,
+        },
+    }
+    cooking_times = {
+        "Пицца детская пепперони": 4,
+        "Пицца пепперони": 5,
+        "Пицца Сырная": 5,
+        "Пицца Маргарита": 4,
+        "Пицца Ветчина и грибы": 6,
+        "Пицца Мясная": 6,
+        "Пицца Двойной цыпленок": 5,
+        "Картофель фри": 3,
+        "Наггетсы": 3,
+        "Молочный коктейль": 2,
+    }
+
+    def __init__(self):
+        self.ingredients = self.load_ingredients()
+        self.stats = self.load_stats()
+
+    # --- Авторизация ---
+    @staticmethod
+    def hash_password(password, salt=None):
+        if salt is None:
+            salt = os.urandom(16).hex()
+        pwd_hash = hashlib.pbkdf2_hmac(
+            "sha256", password.encode("utf-8"), bytes.fromhex(salt), 100000
+        ).hex()
+        return salt, pwd_hash
+
+    def has_admin_password(self):
+        if os.path.exists(self.auth_file):
+            try:
+                with open(self.auth_file, "r", encoding="utf-8") as file:
+                    data = json.load(file)
+                    return "salt" in data and "hash" in data
+            except (json.JSONDecodeError, IOError):
+                pass
+        return False
+
+    def set_admin_password(self, new_pwd):
+        if len(new_pwd) < 4:
+            return False
+        salt, pwd_hash = self.hash_password(new_pwd)
+        auth_data = {"salt": salt, "hash": pwd_hash}
+        with open(self.auth_file, "w", encoding="utf-8") as file:
+            json.dump(auth_data, file, indent=4)
+        return True
+
+    def verify_admin_password(self, entered_pwd):
+        try:
+            with open(self.auth_file, "r", encoding="utf-8") as file:
+                auth_data = json.load(file)
+            _, entered_hash = self.hash_password(entered_pwd, auth_data["salt"])
+            return hmac.compare_digest(entered_hash, auth_data["hash"])
+        except (FileNotFoundError, json.JSONDecodeError, KeyError):
+            return False
+
+    # --- Склад ---
+    def load_ingredients(self):
+        try:
+            with open(self.ingredients_file, "r", encoding="utf-8") as file:
+                return json.load(file)
+        except (FileNotFoundError, json.JSONDecodeError, IOError):
+            default_ingredients = {
+                "Пепперони": {"количество": 5, "category": "мясо"},
+                "Моцарелла": {"количество": 27, "category": "сыр"},
+                "Томаты": {"количество": 8, "category": "овощи"},
+                "Грибы": {"количество": 10, "category": "овощи"},
+                "Ветчина": {"количество": 10, "category": "мясо"},
+                "Картофель": {"количество": 15, "category": "овощи"},
+                "Молоко": {"количество": 12, "category": "напитки"},
+                "Курица": {"количество": 10, "category": "мясо"},
+            }
+            self.ingredients = default_ingredients
+            self.save_ingredients()
+            return default_ingredients
+
+    def save_ingredients(self):
+        with open(self.ingredients_file, "w", encoding="utf-8") as file:
+            json.dump(self.ingredients, file, ensure_ascii=False, indent=4)
+
+    def reserve_ingredients(self, dish_name):
+        if dish_name not in self.recipes:
+            return False, f"Для блюда «{dish_name}» не найден рецепт."
+
+        recipe = self.recipes[dish_name]
+        for ing, req_qty in recipe.items():
+            if (
+                ing not in self.ingredients
+                or self.ingredients[ing]["количество"] < req_qty
+            ):
+                return (
+                    False,
+                    f"Недостаточно ингредиента '{ing}' для приготовления.",
+                )
+
+        for ing, req_qty in recipe.items():
+            self.ingredients[ing]["количество"] -= req_qty
+        return True, "Успешно зарезервировано"
+
+    def restock_ingredient(self, ing_name, qty):
+        if ing_name in self.ingredients and qty > 0:
+            self.ingredients[ing_name]["количество"] += qty
+            self.save_ingredients()
+            return True
+        return False
+    # --- Приготовление блюд ---
+    def get_cooking_plan(self, dish_name):
+        total_time = self.cooking_times.get(dish_name, 3)
+        ingredients_list = list(self.recipes.get(dish_name, {}).keys())
+        ing_str = ", ".join(ingredients_list).lower()
+
+        if "Пицца" in dish_name:
+            steps = [
+                f"Раскатываем тесто для «{dish_name}»...",
+                f"Выкладываем начинку ({ing_str})...",
+                "Отправляем в печь при 350°C...",
+                "Нарезаем и упаковываем в коробку...",
+            ]
+        elif "коктейль" in dish_name.lower():
+            steps = [
+                f"Взбиваем ингредиенты ({ing_str}) в блендере...",
+                "Разливаем в стакан и добавляем трубочку...",
+            ]
+        else:
+            steps = [
+                f"Обжариваем «{dish_name}» во фритюре до золотистой корочки...",
+                "Выкладываем в упаковку и добавляем салфетки...",
+            ]
+
+        step_delay = total_time / len(steps)
+        return steps, step_delay
+
+    # --- Статистика и заказы ---
+    def load_stats(self):
+        try:
+            with open(self.stats_file, "r", encoding="utf-8") as file:
+                return json.load(file)
+        except (FileNotFoundError, json.JSONDecodeError, IOError):
+            return {"total_revenue": 0, "sales_count": {}, "orders_history": []}
+
+    def save_stats(self):
+        with open(self.stats_file, "w", encoding="utf-8") as file:
+            json.dump(self.stats, file, ensure_ascii=False, indent=4)
+
+    @validate_age(min_age=1, max_age=119)
+    def get_age_category(self, age):
+        return "детское меню" if age < 12 else "взрослое меню"
+
+    def commit_order(self, order_list, total_price):
+        self.save_ingredients()
+        self.stats["total_revenue"] += total_price
+        for item in order_list:
+            self.stats["sales_count"][item] = (
+                self.stats["sales_count"].get(item, 0) + 1
+            )
+
+        order_id = len(self.stats["orders_history"]) + 1
+        order_record = {
+            "order_id": order_id,
+            "items": order_list,
+            "total_price": total_price,
+            "timestamp": datetime.now().strftime("%d.%m.%Y %H:%M"),
+        }
+        self.stats["orders_history"].append(order_record)
+        self.save_stats()
+        return order_record
