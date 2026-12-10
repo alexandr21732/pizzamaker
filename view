@@ -1,0 +1,102 @@
+import time
+class ConsoleView:
+
+    @staticmethod
+    def show_message(text):
+        print(text)
+
+    @staticmethod
+    def show_error(text):
+        print(f"Ошибка: {text}")
+
+    @staticmethod
+    def get_input(prompt):
+        return input(prompt).strip()
+
+    @staticmethod
+    def get_int_input(prompt):
+        while True:
+            try:
+                return int(input(prompt).strip())
+            except ValueError:
+                print("Ошибка: введите корректное число.")
+
+    @staticmethod
+    def show_menu(category, items_dict):
+        print(f"Отлично! Для вас доступно {category}:")
+        for idx, (item, price) in enumerate(items_dict.items(), 1):
+            print(f"{idx}. {item} — {price} руб.")
+
+    @staticmethod
+    def show_cooking_start(order_id):
+        print("\n" + "*" * 40)
+        print(f"КУХНЯ ПРИНЯЛА ЗАКАЗ №{order_id} В РАБОТУ!")
+        print("*" * 40)
+
+    @staticmethod
+    def show_cooking_step(step_text, delay):
+        print(f"... {step_text}")
+        time.sleep(delay)
+
+    @staticmethod
+    def show_dish_ready(dish_name):
+        print(f"Готово: {dish_name}!\n")
+
+    @staticmethod
+    def show_order_ready(order_id):
+        print("*" * 40)
+        print(f"ЗАКАЗ №{order_id} ПОЛНОСТЬЮ ГОТОВ! ЗАБИРАЙТЕ!")
+        print("*" * 40 + "\n")
+
+    @staticmethod
+    def show_receipt(order_record):
+        print("\n" + "=" * 34)
+        print("           КАССОВЫЙ ЧЕК")
+        print(f"Заказ №{order_record['order_id']} | {order_record['timestamp']}")
+        print("-" * 34)
+        for idx, item in enumerate(order_record["items"], 1):
+            print(f"{idx}. {item}")
+        print("-" * 34)
+        print(f"ИТОГО К ОПЛАТЕ: {order_record['total_price']} руб.")
+        print("=" * 34 + "\n")
+
+    @staticmethod
+    def show_admin_menu():
+        print("\n--- Панель администратора ---")
+        print("1. Посмотреть количество проданных блюд")
+        print("2. Посмотреть историю заказов и выручку")
+        print("3. Проверить остатки ингредиентов на складе")
+        print("4. Пополнить склад ингредиентов")
+        print("0. Выйти из панели администратора")
+
+    @staticmethod
+    def show_sales_stats(sales_count):
+        print("Количество проданных блюд:")
+        if not sales_count:
+            print("Продаж пока не было.")
+            return
+        for item, count in sales_count.items():
+            print(f"• {item}: {count} шт.")
+
+    @staticmethod
+    def show_orders_history(stats):
+        print("История заказов:")
+        print(f"Общая выручка: {stats['total_revenue']} руб.")
+        if not stats["orders_history"]:
+            print("История заказов пуста.")
+            return
+        for order in stats["orders_history"]:
+            print(
+                f"Заказ №{order['order_id']}: {', '.join(order['items'])} — {order['total_price']} руб."
+            )
+
+    @staticmethod
+    def show_ingredients(ingredients, numbered=False):
+        print("Остатки на складе:")
+        for idx, (ing, info) in enumerate(ingredients.items(), 1):
+            if numbered:
+                print(
+                    f"{idx}. {ing} (сейчас на складе: {info['количество']} шт.)"
+                )
+            else:
+                print(f"• {ing}: {info['количество']} шт. ({info['category']})")
