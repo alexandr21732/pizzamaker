@@ -1,0 +1,9 @@
+from controller import PizzeriaController
+from model import PizzeriaModel
+from view import ConsoleView
+
+if __name__ == "__main__":
+    model = PizzeriaModel()
+    view = ConsoleView()
+    controller = PizzeriaController(model, view)
+    controller.run()
