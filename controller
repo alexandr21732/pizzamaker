@@ -7,12 +7,15 @@ class PizzeriaController:
     def __init__(self, model: PizzeriaModel, view: ConsoleView):
         self.model = model
         self.view = view
+        self.current_user = None
 
     def run(self):
         self.view.show_message("Добро пожаловать в Пиццерию!")
         while True:
             self.model.ingredients = self.model.load_ingredients()
             self.model.stats = self.model.load_stats()
+            self.model.users = self.model.load_users()
+
 
             user_input = self.view.get_input(
                 "\nСколько вас человек? (exit — выход): "
@@ -40,11 +43,37 @@ class PizzeriaController:
                         "Мы не можем обслуживать более 100 гостей."
                     )
                     continue
+
             except ValueError:
                 self.view.show_message("Пожалуйста, введите число или команду.")
                 continue
-
+            self.handle_client_auth()
             self.process_order(guests_count)
+
+    def handle_client_auth(self):
+        while True:
+            self.view.show_auth_menu()
+            choice = self.view.get_int_input("Выберите вариант: ")
+
+            if choice == 3:
+                self.current_user = None
+                return
+            elif choice in (1, 2):
+                login, password = self.view.get_credentials(
+                    is_register=(choice == 2)
+                )
+                if choice == 1:
+                    ok, msg = self.model.login_user(login, password)
+                else:
+                    ok, msg = self.model.register_user(login, password)
+
+                if ok:
+                    self.current_user = login
+                    self.view.show_message(msg)
+                    return
+                self.view.show_error(msg)
+            else:
+                self.view.show_message("Неверный выбор.")
 
     def handle_admin_access(self):
         if not self.model.has_admin_password():
@@ -242,6 +271,9 @@ class PizzeriaController:
                 )
 
         order_record = self.model.commit_order(order_list, total_price)
+          if self.current_user:
+        earned, total_b = self.model.add_bonuses(self.current_user, total_price)
+        self.view.show_message(f"Начислено {earned} бонусов! Всего бонусов: {total_b} руб.")
         self.view.show_receipt(order_record)
         self.cook_order(order_record)
         self.view.show_message("Приятного аппетита!")
