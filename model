@@ -65,6 +65,13 @@ class PizzeriaModel:
             "Пицца Маргарита": 450,
         },
     }
+toppings = {
+        "Доп. Моцарелла": {"ingredient": "Моцарелла", "price": 70},
+        "Доп. Пепперони": {"ingredient": "Пепперони", "price": 80},
+        "Доп. Грибы": {"ingredient": "Грибы", "price": 50},
+        "Доп. Ветчина": {"ingredient": "Ветчина", "price": 70},
+        "Доп. Томаты": {"ingredient": "Томаты", "price": 40},
+}
     cooking_times = {
         "Пицца детская пепперони": 4,
         "Пицца пепперони": 5,
@@ -158,6 +165,19 @@ class PizzeriaModel:
                     False,
                     f"Недостаточно ингредиента '{ing}' для приготовления.",
                 )
+    def reserve_topping(self, topping_name):
+        if topping_name not in self.toppings:
+            return False, "Неизвестный топпинг."
+
+        ing_name = self.toppings[topping_name]["ingredient"]
+        if (
+                ing_name not in self.ingredients
+                or self.ingredients[ing_name]["количество"] < 1
+        ):
+            return False, f"На складе закончился ингредиент «{ing_name}»."
+
+        self.ingredients[ing_name]["количество"] -= 1
+        return True, "Топпинг добавлен"
 
         for ing, req_qty in recipe.items():
             self.ingredients[ing]["количество"] -= req_qty
