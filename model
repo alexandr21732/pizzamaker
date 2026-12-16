@@ -30,6 +30,7 @@ def validate_age(min_age=1, max_age=119):
 class PizzeriaModel:
     auth_file = "admin_auth.json"
     ingredients_file = "ingredients.json"
+    users_file = "users.json"
     stats_file = "sales_stats.json"
 
     recipes = {
@@ -87,6 +88,7 @@ class PizzeriaModel:
 
     def __init__(self):
         self.ingredients = self.load_ingredients()
+        self.users = self.load_users()
         self.stats = self.load_stats()
 
     # --- Авторизация ---
@@ -126,6 +128,27 @@ class PizzeriaModel:
             return hmac.compare_digest(entered_hash, auth_data["hash"])
         except (FileNotFoundError, json.JSONDecodeError, KeyError):
             return False
+    def load_users(self):
+        try:
+            with open(self.users_file, "r", encoding="utf-8") as file:
+                return json.load(file)
+        except (FileNotFoundError, json.JSONDecodeError, IOError):
+            return {}
+
+    def save_users(self):
+        with open(self.users_file, "w", encoding="utf-8") as file:
+            json.dump(self.users, file, ensure_ascii=False, indent=4)
+
+    def register_user(self, login, password):
+        if login in self.users:
+            return False, "Пользователь с таким логином уже существует."
+        if len(login) < 3 or len(password) < 4:
+            return False, "Логин должен быть от 3 символов, пароль — от 4."
+
+        salt, pwd_hash = self.hash_password(password)
+        self.users[login] = {"salt": salt, "hash": pwd_hash, "bonuses": 0}
+        self.save_users()
+        return True, f"Регистрация прошла успешно! Добро пожаловать, {login}!"
 
     # --- Склад ---
     def load_ingredients(self):
