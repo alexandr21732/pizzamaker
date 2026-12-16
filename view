@@ -26,7 +26,7 @@ class ConsoleView:
         print(f"Отлично! Для вас доступно {category}:")
         for idx, (item, price) in enumerate(items_dict.items(), 1):
             print(f"{idx}. {item} — {price} руб.")
-@staticmethod
+    @staticmethod
     def show_toppings(toppings_dict):
         print("\nХотите добавить топпинги к пицце?")
         for idx, (name, info) in enumerate(toppings_dict.items(), 1):
