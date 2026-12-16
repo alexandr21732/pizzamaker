@@ -20,18 +20,36 @@ class ConsoleView:
                 return int(input(prompt).strip())
             except ValueError:
                 print("Ошибка: введите корректное число.")
+    @staticmethod
+    def show_auth_menu():
+        print("\n--- Авторизация клиента ---"
+        "1. Войти в аккаунт"
+        "2. Зарегистрироваться"
+        "3. Продолжить как гость")
+
+    @staticmethod
+    def get_credentials(is_register=False):
+        if is_register:
+            login = input("Придумайте логин (от 3 символов): ").strip()
+            password = input("Придумайте пароль (от 4 символов): ").strip()
+        else:
+            login = input("Введите логин: ").strip()
+            password = input("Введите пароль: ").strip()
+        return login, password
 
     @staticmethod
     def show_menu(category, items_dict):
         print(f"Отлично! Для вас доступно {category}:")
         for idx, (item, price) in enumerate(items_dict.items(), 1):
             print(f"{idx}. {item} — {price} руб.")
+
     @staticmethod
     def show_toppings(toppings_dict):
         print("\nХотите добавить топпинги к пицце?")
         for idx, (name, info) in enumerate(toppings_dict.items(), 1):
             print(f"{idx}. {name} (+{info['price']} руб.)")
         print("0. Без топпингов / Завершить выбор")
+
     @staticmethod
     def show_cooking_start(order_id):
         print("\n" + "*" * 40,
