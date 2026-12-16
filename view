@@ -29,9 +29,9 @@ class ConsoleView:
 
     @staticmethod
     def show_cooking_start(order_id):
-        print("\n" + "*" * 40)
-        print(f"КУХНЯ ПРИНЯЛА ЗАКАЗ №{order_id} В РАБОТУ!")
-        print("*" * 40)
+        print("\n" + "*" * 40,
+        f"КУХНЯ ПРИНЯЛА ЗАКАЗ №{order_id} В РАБОТУ!"
+        "*" * 40)
 
     @staticmethod
     def show_cooking_step(step_text, delay):
@@ -44,30 +44,30 @@ class ConsoleView:
 
     @staticmethod
     def show_order_ready(order_id):
-        print("*" * 40)
-        print(f"ЗАКАЗ №{order_id} ПОЛНОСТЬЮ ГОТОВ! ЗАБИРАЙТЕ!")
-        print("*" * 40 + "\n")
+        print("*" * 40,
+        f"ЗАКАЗ №{order_id} ПОЛНОСТЬЮ ГОТОВ! ЗАБИРАЙТЕ!"
+        "*" * 40 + "\n")
 
     @staticmethod
     def show_receipt(order_record):
-        print("\n" + "=" * 34)
-        print("           КАССОВЫЙ ЧЕК")
-        print(f"Заказ №{order_record['order_id']} | {order_record['timestamp']}")
-        print("-" * 34)
+        print("\n" + "=" * 34,
+        "           КАССОВЫЙ ЧЕК"
+        f"Заказ №{order_record['order_id']} | {order_record['timestamp']}"
+        "-" * 34)
         for idx, item in enumerate(order_record["items"], 1):
             print(f"{idx}. {item}")
-        print("-" * 34)
-        print(f"ИТОГО К ОПЛАТЕ: {order_record['total_price']} руб.")
-        print("=" * 34 + "\n")
+        print("-" * 34,
+        f"ИТОГО К ОПЛАТЕ: {order_record['total_price']} руб."
+        "=" * 34 + "\n")
 
     @staticmethod
     def show_admin_menu():
-        print("\n--- Панель администратора ---")
-        print("1. Посмотреть количество проданных блюд")
-        print("2. Посмотреть историю заказов и выручку")
-        print("3. Проверить остатки ингредиентов на складе")
-        print("4. Пополнить склад ингредиентов")
-        print("0. Выйти из панели администратора")
+        print("Панель администратора"
+        print("1. Посмотреть количество проданных блюд",
+        "2. Посмотреть историю заказов и выручку",
+        "3. Проверить остатки ингредиентов на складе",
+        "4. Пополнить склад ингредиентов",
+        "0. Выйти из панели администратора")
 
     @staticmethod
     def show_sales_stats(sales_count):
