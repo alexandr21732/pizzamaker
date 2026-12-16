@@ -150,6 +150,26 @@ class PizzeriaModel:
         self.save_users()
         return True, f"Регистрация прошла успешно! Добро пожаловать, {login}!"
 
+    def login_user(self, login, password):
+        if login not in self.users:
+            return False, "Пользователь не найден."
+        user_data = self.users[login]
+        _, entered_hash = self.hash_password(password, user_data["salt"])
+        if hmac.compare_digest(entered_hash, user_data["hash"]):
+            return (
+                True,
+                f"С возвращением, {login}! Ваши бонусы: {user_data['bonuses']} руб.",
+            )
+        return False, "Неверный пароль."
+
+    def add_bonuses(self, login, order_total):
+        if login in self.users:
+            earned = int(order_total * 0.05)
+            self.users[login]["bonuses"] += earned
+            self.save_users()
+            return earned, self.users[login]["bonuses"]
+        return 0, 0
+
     # --- Склад ---
     def load_ingredients(self):
         try:
