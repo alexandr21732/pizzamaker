@@ -145,15 +145,46 @@ class PizzeriaController:
                 if choice == 0:
                     self.view.show_message("Гость решил ничего не заказывать.")
                     break
+
                 elif 1 <= choice <= len(menu_items):
                     selected_dish = menu_items[choice - 1]
                     success, msg = self.model.reserve_ingredients(selected_dish)
                     if success:
                         dish_price = current_menu[selected_dish]
-                        order_list.append(selected_dish)
+                        added_toppings = []
+
+                        if "Пицца" in selected_dish:
+                            topping_items = list(self.model.toppings.keys())
+                            while True:
+                                self.view.show_toppings(self.model.toppings)
+                                t_choice = self.view.get_int_input(
+                                    "Выберите номер топпинга: "
+                                )
+                                if t_choice == 0:
+                                    break
+                                elif 1 <= t_choice <= len(topping_items):
+                                    t_name = topping_items[t_choice - 1]
+                                    t_ok, t_msg = self.model.reserve_topping(t_name)
+                                    if t_ok:
+                                        t_price = self.model.toppings[t_name]["price"]
+                                        dish_price += t_price
+                                        added_toppings.append(t_name)
+                                        self.view.show_message(
+                                            f"Добавлен топпинг: {t_name} (+{t_price} руб.)"
+                                        )
+                                    else:
+                                        self.view.show_error(t_msg)
+                                else:
+                                    self.view.show_message("Неверный номер топпинга.")
+
+                        final_dish_name = selected_dish
+                        if added_toppings:
+                            final_dish_name += f" ({', '.join(added_toppings)})"
+
+                        order_list.append(final_dish_name)
                         total_price += dish_price
                         self.view.show_message(
-                            f"Добавлено: {selected_dish} ({dish_price} руб.)"
+                            f"Добавлено в заказ: {final_dish_name} ({dish_price} руб.)"
                         )
                         break
                     else:
