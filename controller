@@ -271,9 +271,11 @@ class PizzeriaController:
                 )
 
         order_record = self.model.commit_order(order_list, total_price)
-          if self.current_user:
-        earned, total_b = self.model.add_bonuses(self.current_user, total_price)
-        self.view.show_message(f"Начислено {earned} бонусов! Всего бонусов: {total_b} руб.")
+        if self.current_user:
+            earned, total_b = self.model.add_bonuses(self.current_user, total_price)
+        self.view.show_message(
+            f"Начислено {earned} бонусов! Всего бонусов: {total_b} руб."
+)
         self.view.show_receipt(order_record)
         self.cook_order(order_record)
         self.view.show_message("Приятного аппетита!")
