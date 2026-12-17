@@ -233,6 +233,8 @@ class PizzeriaController:
         self.handle_payment(order_list, total_price)
 
     def handle_payment(self, order_list, total_price):
+        earned = 0
+        total_b = 0
         self.view.show_message(
             f"\nВаш заказ сформирован: {', '.join(order_list)}"
         )
